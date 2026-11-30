@@ -1,0 +1,5 @@
+# dsh-shiori-mc bundle patch.
+- insert:
+    - id: shiori-mc
+      name: 'dsh-shiori-mc'
+      config: {}

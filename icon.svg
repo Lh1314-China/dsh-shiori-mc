@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="汐儿进服">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd4ff"/>
+      <stop offset="1" stop-color="#2a6fb0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="url(#sea)"/>
+  <path d="M14 20h26v26H14z" fill="#8fd06a"/>
+  <path d="M14 20h26v8H14z" fill="#5aa63f"/>
+  <path d="M14 30h26v2H14z" fill="#6fbb52"/>
+  <circle cx="24" cy="38" r="2.4" fill="#12324f"/>
+  <path d="M40 40c6-2 9-6 10-11 2 4 2 8-1 11 3 1 5 4 5 8-4-3-8-4-14-3z" fill="#eaf7ff"/>
+  <path d="M18 46h18" stroke="#12324f" stroke-width="2" stroke-linecap="round" opacity=".45"/>
+</svg>

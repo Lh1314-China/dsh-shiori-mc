@@ -1,0 +1,69 @@
+{
+  "name": "dsh-shiori-mc",
+  "version": "0.1.0",
+  "title": "汐儿进服",
+  "summary": "让模型用 mineflayer 真的进 Minecraft Java 服：进服、看地形、走挖放合成熔炼睡觉钓鱼打架、按蓝图建造，世界事件先落本地游戏记忆库，只把指针和感触交给 cortex。",
+  "capabilities": [
+    "连进 Minecraft Java 服务器（默认 127.0.0.1:25565，offline 登录），读位置、血量、饱食、背包",
+    "看地形：ASCII 高度投影；只报看得见的方块，不穿墙",
+    "动手原语：A* 走、挖、放、合成、换装备、吃、烧、睡、钓鱼、打怪、翻箱子、腾背包",
+    "建造：形状指令本地展开逐块放；也能读 .schem / .schematic / .litematic 图纸分批建",
+    "mc_auto 串跑步骤，带血量/超时/死亡看门狗，如实报告断在第几步",
+    "记忆：事件落 game-memory，mc_digest 挑值得记的生成 cortex payload，mc_anchor 按 id 校锚点"
+  ],
+  "limits": [
+    "需要一台 Minecraft Java 版服务器（online-mode=false），不用装游戏客户端",
+    "不碰正版验证服：online-mode=true 的服务器连不上或直接被踢，插件不绕验证",
+    "离线登录有风险：没有身份校验，名字撞上在线玩家会把对方顶下线，服主也可能踢人或封禁；先问过服主",
+    "只做正常玩家能做的事，不做自动挖矿寻路以外的作弊：不透视、不飞行、不刷物品、不改服务端",
+    "默认只连本机/局域网；域名会先 DNS 解析，解析到公网就拒。连外网要改插件 config 的 allowRemote，工具参数改不了",
+    "寻路默认不挖路（canDig 关），要挖得显式传 allowDig:true",
+    "机器人跑在子进程 lib/body.mjs，不在 DSH 主进程里",
+    "能连的版本取决于 mineflayer，实测基准 1.21.1；探测错了用 mc_join 的 version 钉住",
+    "mc_build 的 command 引擎与 mc_buildfile 默认引擎需要自己是服主或 op",
+    "easy/normal 世界会被怪打死；战斗有撤退血量，mc_auto 有看门狗",
+    "装完必须重启 DSH，27 个 mc_* 工具才会出现"
+  ],
+  "coworkers": [
+    { "plugin": "dsh-cortex-memory", "why": "mc_digest 生成的 candidates.json 就是 cortex_write（scope=minecraft）的入参；写完用 mc_anchor 按 id 校验锚点" },
+    { "plugin": "dsh-shiori-bridge", "why": "盖到一半下线，换会话接手时先 mc_events 看流水、mc_digest 挑要记的，进度接得上" },
+    { "plugin": "dsh-powang", "why": "offline 登录会顶号、mineflayer 得在子进程里跑这类坑，存成经验卡下次少踩" }
+  ],
+  "engines": [
+    {
+      "name": "Minecraft Java 版服务器",
+      "why": "插件连的是真实的 Java 版服务器；机器人自己就是客户端，所以不需要装游戏客户端，但服务器必须存在。关键一步：把 server.properties 里的 online-mode 改成 false，否则 offline 登录连不进去。",
+      "install": "# Vanilla：下载 server.jar 后\njava -jar server.jar nogui\n# 或 Paper：https://papermc.io/downloads\n# 启动前改 server.properties: online-mode=false"
+    }
+  ],
+  "next": "重启 DSH 后，先说「用 mc_join 进服」，回来第一件事是 mc_state 看位置，再用 mc_map 认地形。",
+  "tools": [
+    { "name": "mc_join", "what": "进服（offline 登录），可给 host / port / username / version，并写一条 join 事件" },
+    { "name": "mc_state", "what": "位置、血量、饱食、背包，以及自上次之后发生了什么" },
+    { "name": "mc_look", "what": "附近看得见的方块；radius 上限 64，可按 names 过滤" },
+    { "name": "mc_map", "what": "ASCII 地形图（高度投影），radius 上限 48" },
+    { "name": "mc_walk", "what": "A* 寻路走到坐标；allowDig 默认关" },
+    { "name": "mc_mine", "what": "挖掉一个坐标的方块并走过去捡，核对背包真的变了" },
+    { "name": "mc_say", "what": "在游戏里说一句话（≤250 字）" },
+    { "name": "mc_leave", "what": "下线" },
+    { "name": "mc_events", "what": "翻游戏记忆库最近的原始事件（n 默认 20）" },
+    { "name": "mc_digest", "what": "挑值得记的事件，生成候选卡 + cortex payload；mark:true 必须带显式 ids" },
+    { "name": "mc_anchor", "what": "按 event id 校验现场锚点，返回它现在在第几行" },
+    { "name": "mc_snapshot", "what": "俯视现场 PNG（纯 JS 绘制），存 shots/ 当记忆附件" },
+    { "name": "mc_view", "what": "本地网页看第一视角（prismarine-viewer，默认端口 3007）" },
+    { "name": "mc_place", "what": "放方块到空坐标；给 note 会记一条 build 事件" },
+    { "name": "mc_craft", "what": "合成物品；3×3 配方要工作台在 6 格内" },
+    { "name": "mc_equip", "what": "换手 / 穿装备" },
+    { "name": "mc_eat", "what": "吃东西回饥饿值，不饿直说" },
+    { "name": "mc_attack", "what": "打最近的实体，够不着先说，不自己追" },
+    { "name": "mc_auto", "what": "串跑一组步骤，带血量 / 超时 / 死亡看门狗" },
+    { "name": "mc_container", "what": "箱子 list / take / put，显式槽位搬运，count 是组数" },
+    { "name": "mc_smelt", "what": "熔炉烧东西：投料、投燃料、等、取产物" },
+    { "name": "mc_sleep", "what": "找床走过去睡，没床直说" },
+    { "name": "mc_fish", "what": "钓鱼，需要鱼竿；30 秒没动静就报" },
+    { "name": "mc_fight", "what": "追着打，血低于 healthFloor 或超时就撤，不主动打人" },
+    { "name": "mc_build", "what": "按形状指令批量放方块，hand / command / auto 三种引擎，材料不够一块都不放" },
+    { "name": "mc_buildfile", "what": "按 .schem / .schematic / .litematic 图纸建，可分批续建" },
+    { "name": "mc_room", "what": "腾背包空位，丢最不值钱的整堆并记下丢在哪" }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Shiori in Minecraft",
+    "description": "Let Shiori actually play Minecraft: join, look, walk, mine and talk. World events stay in a separate game-memory store; only pointers and feelings go to cortex.",
+    "detail": "docs/DETAIL.md"
+  }
+}
