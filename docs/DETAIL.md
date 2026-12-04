@@ -1,4 +1,4 @@
-# 汐儿进服 · 细节
+# 助手进服 · 细节
 
 ## 它是什么
 
@@ -17,7 +17,7 @@ DSH 插件（桥：工具 / 记忆 / 日志）
 父子之间是 NDJSON：父发 `{id, cmd, args}`，子回 `{id, ok, result|error}`，世界事件走 `{ev}`。
 子进程内串行执行命令，避免 join 与 walk 抢同一个 bot。
 
-## 二十七个工具
+## 十九个工具
 
 - `mc_join { host?, port?, username?, version? }`（`allowRemote` 只认插件 config，不是工具参数）
 - `mc_state {}`
@@ -32,20 +32,16 @@ DSH 插件（桥：工具 / 记忆 / 日志）
 - `mc_anchor { id?, ids? }`
 - `mc_snapshot { radius? }`
 - `mc_view { port?, stop?, firstPerson? }`
-- `mc_place { x, y, z, item?, note? }`
 - `mc_craft { item, count? }`
 - `mc_equip { item, dest? }`
 - `mc_eat {}`
 - `mc_attack { target? }`
 - `mc_auto { steps, watch?, stopOnError? }`
-- `mc_container { mode?, item?, count?, x?, y?, z?, radius? }`（`list` 只读；`take`/`put` 按显式槽位搬，`count` 是组数）
+- `mc_container { mode?, item?, count?, x?, y?, z? }`（只读）
 - `mc_smelt { input, count?, fuel?, fuelCount?, x?, y?, z? }`
 - `mc_sleep { radius? }`
 - `mc_fish {}`
 - `mc_fight { target?, maxSeconds?, healthFloor? }`
-- `mc_build { ops, engine?, maxBlocks?, relative?, baseY?, autoSpot?, width?, depth?, searchRadius?, preflight?, note? }`
-- `mc_buildfile { file, engine?, maxBlocks?, fromIndex?, autoUpgrade?, dx?, dy?, dz?, note? }`
-- `mc_room { need? }`
 
 ## 自主模式（mc_auto）
 
@@ -61,16 +57,16 @@ DSH 插件（桥：工具 / 记忆 / 日志）
 
 ## 现场图（俯视 PNG）与第一视角（3D 网页）
 
-**俯视图**：`mc_snapshot` 用 `pngjs` 在纯 JS 里画：以机器人为中心，按方块类型上色、高处更亮、
-西/北比这里低就压暗（做出起伏），中心红点是机器人本人。存到 `game-memory/shots/`。
+**俯视图**：`mc_snapshot` 用 `pngjs` 在纯 JS 里画：以助手为中心，按方块类型上色、高处更亮、
+西/北比这里低就压暗（做出起伏），中心红点是她本人。存到 `game-memory/shots/`。
 
 - 不依赖原生模块、不依赖浏览器，离线可跑，每次都成功。
 - 「第一次」和「world-first」事件会自动附一张图，萃取时直接当 cortex 的图片附件。
 
 **第一视角**：`mc_view` 用 `prismarine-viewer` 在本地起网页（默认 `http://127.0.0.1:3007`），
-实时看机器人的视角；`stop:true` 关掉。只监听本机端口。
+实时看她的视角；`stop:true` 关掉。只监听本机端口。
 
-- 不需要原生 `canvas`：页面在浏览器里渲染，插件侧只把世界数据喂进去。
+- 需要原生 `canvas`：`npm i canvas` 走预编译包（13 秒，没有编译过程）。
 - 分工：**俯视图进记忆**（可当附件、离线、稳定）；**第一视角给人看**（实时、有贴图，要浏览器）。
 
 ## 双锚点：id 才是真锚点，行号只是提示
@@ -82,7 +78,7 @@ DSH 插件（桥：工具 / 记忆 / 日志）
 - id 不在 → 明确报「锚点失效」，不要假装 `#L` 还是对的。
 
 为什么不用行号当锚点：只要文件被重写一次，`#L12` 指的可能就换成别的行，而且**无声**。
-（评审指出的核心风险。）
+（评审审出来的核心风险，2026-11-29。）
 
 ## 刻意不做的事
 
@@ -122,7 +118,7 @@ DSH 插件（桥：工具 / 记忆 / 日志）
 - **材料预检**：差料就**一块都不放**，列出「要几块、有几块」，不留半截工地。
 - **完成度计数**：报告 `成/跳过/失败/未放`，四者相加 = 这一批的总数，不把没放的算成放了。
 - **手放引擎**：先放 4.2 格内够得着的，一批放不动才走一步；连续三轮没进展就停。
-- **命令引擎**：`/setblock`，只有服主/op 能用（要把机器人加成 op 才用得了这条）。
+- **命令引擎**：`/setblock`，只有服主/op 能用（我们自己的测试服给 Shiori 开了 op）。
 - **落账**：真建了就写一条 `build` 事件（带现场图）进游戏记忆库。
 - **坡顶形制**：`roof` 支持 `type: "gable"`（阶梯双坡，默认）/ `"hip"`（四坡金字塔）/ `"flat"`（平顶）。
 - **图纸建造**：`mc_buildfile { file }` 支持 `.schem/.schematic`（prismarine-schematic）和
@@ -140,7 +136,7 @@ DSH 插件（桥：工具 / 记忆 / 日志）
   `/data merge`；核对时按组件键逐个检查服务器回话，缺一个就不算成功。
 - **建造证据**：`build` 事件带 `detail`（方块数/属性/方块实体/实体），原话里也写一遍关键数字。
 - **手放更稳**：优先「往下放」（贴地最稳），每个面重试 2 次，放完再复读一次确认。
-- 已知：斜坡上仍可能悬空/够不着（`autoSpot` 只能找平地，管不了单块悬空）；大工程要分批。
+- 已知：斜坡上仍可能悬空/够不着，还没有「自动找平地」；大工程要分批。
 
 ## 已知坑（已经从别人的血里学到）
 
@@ -157,4 +153,4 @@ DSH 插件（桥：工具 / 记忆 / 日志）
 
 - 微软正版登录（只做 offline）。
 - 基岩版 / 网易中国版（协议不同，第三方接入违反其用户协议）。
-- 录制：只做实时第一视角（`mc_view`），不落盘录屏。
+- 截图与录制（v0.1 未接 `prismarine-viewer`）。

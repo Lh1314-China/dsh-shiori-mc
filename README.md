@@ -1,107 +1,90 @@
-# 汐儿进服 · dsh-shiori-mc
+# 助手进服（dsh-shiori-mc）
 
-让模型真的进《我的世界》Java 服：进服、看地形、走、挖、放、合成、烧、睡、钓鱼、打架、按蓝图盖房子。
-世界发生的事先落在**独立的游戏记忆库**里，萃取之后只把「现场指针 + 感触」交给 cortex。
+让助手真的进《我的世界》Java 服：进服、看、走、挖、说话；
+世界发生的事存在**独立的游戏记忆库**里，萃取之后只把「现场指针 + 感触」交给 cortex。
 
-## 它能做什么
+## 它为谁而造
 
-- 用一个 mineflayer 机器人连进 Minecraft Java 服务器（默认 `127.0.0.1:25565`），读位置、血量、饱食、背包。
-- 看地形：`mc_map` 出 ASCII 高度投影，`mc_look` 只报**看得见**的方块（埋着的不报，刻意不穿墙）。
-- 动手：走（A* 寻路）、挖、放、合成、换装备、吃、烧、睡、钓鱼、打怪、翻箱子、腾背包。
-- 建造：`mc_build` 把形状指令（box / platform / line / pillar / frame / roof / hole）在本地展开成逐块列表再放，不逐块调模型；`mc_buildfile` 读 `.schem` / `.schematic` / `.litematic` 图纸，可分批续建。
-- `mc_auto` 串跑一串步骤，带看门狗：血量过低、超时、死亡、取消就立刻中止，并报告断在第几步。
-- 记忆：原生事件写 `game-memory/events/*.jsonl`；`mc_digest` 挑出值得记的生成候选卡与 cortex payload；`mc_anchor` 按 event id 校正行号锚点；`mc_snapshot` 用纯 JS 画一张俯视现场 PNG。
+对着三个开源实现取长补短（`Ruqii/dsh-minecraft`、`dsh-minecraft-p2`、`wenwen3568/dsh-minecraft-bot`），
+只保留两件别人没有做在一起的事：
 
-### 工具
+1. **记忆进 cortex，但不搬日志**。原生事件留在 `game-memory/`，cortex 只收 scope=minecraft 的「指针 + 感触」。
+2. **人格是同一个**。游戏里说话和 B 站、桌面用的是同一套人设，不是另一个人格文件。
 
-| 工具 | 做什么 |
-| --- | --- |
-| `mc_join` | 进服（offline 登录）。参数 `host` / `port` / `username` / `version`；进服写一条 join 事件。 |
-| `mc_state` | 位置、血量、饱食、背包，以及「自上次之后发生了什么」（聊天 / 死亡 / 第一次）。 |
-| `mc_look` | 附近**看得见**的方块（只报至少一面暴露在空气里的）；`radius` 上限 64，可按 `names` 过滤。 |
-| `mc_map` | ASCII 地形图：高度投影，`@` 是自己、`~` 是水；`radius` 上限 48，`step` 控密度。 |
-| `mc_walk` | A* 寻路走到坐标；`allowDig` 默认关（挖穿建筑不可逆），卡住才手动开。 |
-| `mc_mine` | 挖掉一个坐标的方块并走过去捡；核对背包真的多了才说成功。 |
-| `mc_say` | 在游戏里说一句话（≤250 字），会出现在服务器聊天框。 |
-| `mc_leave` | 下线。 |
-| `mc_events` | 翻游戏记忆库最近的原始事件（`n`，默认 20）。 |
-| `mc_digest` | 挑出值得记的事件，生成候选卡 + cortex payload；`dryRun` 只看不落盘；`mark:true` 必须带显式 `ids`，不给就拒绝。 |
-| `mc_anchor` | 按 event id 校验现场锚点：返回它现在在第几行，id 不在了才判「锚点失效」。 |
-| `mc_snapshot` | 拍一张俯视现场图（PNG，纯 JS 绘制），存进 `game-memory/shots/`，可直接当记忆附件。 |
-| `mc_view` | 起一个本地网页看机器人的第一视角（prismarine-viewer，`port` 默认 3007，`stop:true` 关掉）。 |
-| `mc_place` | 把手里（或指定 `item`）的方块放到空坐标上；给了 `note` 会记一条 build 事件。 |
-| `mc_craft` | 合成物品；3×3 配方要求 6 格内有工作台，2×2 不用；会核对数量真的变了。 |
-| `mc_equip` | 把背包里的东西拿到手上或穿上（`hand` / `head` / `torso` / `legs` / `feet` / `off-hand`）。 |
-| `mc_eat` | 吃东西回饥饿值；饱食 20/20 时直接说不用吃。 |
-| `mc_attack` | 打最近的实体，够不着会先说，不自己追。 |
-| `mc_auto` | 串跑 `steps`（walk / mine / place / craft / equip / eat / attack / say / wait），带 `healthFloor`、`maxMinutes` 看门狗。 |
-| `mc_container` | 开箱子（也认木桶）：`list` 只读，`take` / `put` 用显式槽位搬运，`count` 是**组数**不是个数。 |
-| `mc_smelt` | 找熔炉 → 投料 → 投燃料 → 等 → 取产物（每件约 10 秒）；没熔炉会直说。 |
-| `mc_sleep` | 找床走过去睡；没有床直说（床 = 3 羊毛 + 3 木板）。 |
-| `mc_fish` | 钓鱼，需要背包里有鱼竿；一次一条，30 秒没动静就报。 |
-| `mc_fight` | 追着打：走不到就追，够得着就打，血低于 `healthFloor` 或超时就撤；不主动打人。 |
-| `mc_build` | 按形状指令批量放方块：`engine` 可选 `hand` / `command`（要 op）/ `auto`；`relative`、`autoSpot`、`preflight` 材料预检，单批 `maxBlocks` 默认 120、上限 2000。 |
-| `mc_buildfile` | 按图纸文件建：`.schem` / `.schematic` / `.litematic`；默认走 `/setblock`（需要自己是服主或 op），可 `fromIndex` 分批续建。 |
-| `mc_room` | 腾背包空位：不够就丢最不值钱的整堆（工具、食物、火把、床、鱼竿、工作台、熔炉保留），并记下丢在哪个坐标。 |
+## 工具
 
-## 装之前要知道
+| 工具 | 干什么 |
+|---|---|
+| `mc_join` | 进服（offline 登录，默认 127.0.0.1:25565） |
+| `mc_state` | 位置/血量/背包 + 「自上次之后发生了什么」 |
+| `mc_look` | 附近**看得见**的方块（埋着的不报，刻意不穿墙） |
+| `mc_map` | ASCII 地形图：高度投影，找坡找水辨方向 |
+| `mc_walk` | A* 寻路走过去，有超时 |
+| `mc_mine` | 挖掉并走过去捡掉落，核对背包真的变了 |
+| `mc_say` | 在游戏里说话（以 `/` 开头默认拒绝；要执行命令得显式 `allowCommand:true`，管理员级命令仍被拦） |
+| `mc_leave` | 下线 |
+| `mc_events` | 翻原始事件流水 |
+| `mc_digest` | 萃取：挑值得记的，生成候选卡 + cortex-ready payload |
+| `mc_anchor` | 按 event id 校验记忆锚点：行号漂了能自愈，id 没了才算失效 |
+| `mc_snapshot` | 拍一张俯视现场图（PNG，纯 JS 渲染），直接当记忆附件 |
+| `mc_view` | 开网页看她的第一视角（prismarine-viewer，**只绑 127.0.0.1**） |
+| `mc_craft` | 合成：木板、木棍、工作台、工具（3×3 要站工作台旁） |
+| `mc_equip` | 换手 / 穿装备 |
+| `mc_eat` | 吃东西回饥饿；不饿会说 |
+| `mc_attack` | 打最近的实体；够不着先告诉你 |
+| `mc_auto` | 自动连跑一串步骤 + 看门狗（血量/超时/死亡/取消即停） |
+| `mc_container` | 看箱子里有什么 / 按槽位搬运（list / take / put） |
+| `mc_smelt` | 熔炉烧东西（投料/燃料/等/取产物） |
+| `mc_sleep` | 找床睡觉；没床直说 |
+| `mc_fish` | 钓鱼；没鱼竿直说 |
+| `mc_fight` | 追着打；血少/超时撤 |
+| `mc_build` | 蓝图建造：形状指令本地展开逐块放（相对地面高度、手放/命令两种引擎） |
+| `mc_buildfile` | 按图纸文件建（`.schem` / `.schematic` / `.litematic`，分批复建） |
+| `mc_place` | 放一个方块（六面依次试），可附注记成 build 事件 |
+| `mc_room` | 腾背包：丢最不值钱的整堆，记录丢在哪个坐标脚下 |
 
-- **需要一台 Minecraft Java 版服务器**：默认连本机 `127.0.0.1:25565`。机器人用 **offline 登录**（`online-mode=false`），这是它的工作前提。
-- **不碰正版验证服**：开了正版验证（`online-mode=true`）的服务器一律连不上或直接被踢，插件不绕验证、不改协议。
-- **离线登录有风险，先说清楚**：没有 Mojang 身份校验，服务器只看名字。名字撞上在线玩家会把对方顶下线；服主的反作弊/白名单也可能踢人或封禁。用在自己或朋友的服务器上，**先问过服主**。
-- **只做正常玩家能做的事**：走、挖、放、合成、熔炼、战斗都由原语拼出来；**不做自动挖矿寻路以外的作弊**——不透视、不飞行、不刷物品、不改服务端、不发原版协议以外的包。
-- **默认只连本机 / 局域网**：`localhost`、`127.0.0.1`、`::1`、`10.*`、`192.168.*`、`172.16-31.*`、`*.local`、`*.lan` 放行；域名先做 DNS 解析，解析到公网就拒。要连外网必须在插件 config 里打开 `allowRemote`（**工具参数改不了**）。
-- **寻路默认不挖路**：`canDig` 默认关，`mc_walk` 要传 `allowDig:true` 才挖；`mc_mine` 自己走位时临时开、走完恢复。
-- **机器人不在 DSH 主进程里**：mineflayer 跑在子进程 `lib/body.mjs`（主进程里 `require('mineflayer')` 拿到的是空壳），所以插件卸载时会把这个子进程一起收掉。
-- 能连的版本取决于 `mineflayer`，实测基准 **1.21.1**；版本探测错了可以用 `mc_join` 的 `version` 钉住。
-- `mc_build` 的 `command` 引擎、`mc_buildfile` 默认引擎都要**自己是服主 / op**；`hand` 引擎真花材料、要够得着。
-- `mc_view` 起的是本地端口（默认 3007），只有本机能开。
-- 战斗不是安全区：`easy` / `normal` 世界里会被僵尸、苦力怕打死；`mc_fight` 有撤退血量，`mc_auto` 有看门狗。
-- 数据落盘：`%USERPROFILE%\.dsh\shiori-mc\game-memory\`（config `memoryDir` 可改），日志在同目录 `shiori-mc.log`。
-- 装完要**重启 DSH**，27 个 `mc_*` 工具才会出现。
+## 安全
 
-## 和谁一起用
+- **第一视角网页只绑 `127.0.0.1`**：`mc_view` 用本地实现起 express + socket.io，`server.listen(port, '127.0.0.1')`，不再依赖 prismarine-viewer 的默认 `http.listen(port)`（那会绑 0.0.0.0）。浏览器打开后也**不要**把这个端口反代/隧道出去。
+- **`mc_say` 命令闸**：以 `/` 开头默认拒绝；显式传 `allowCommand:true` 也只放行普通命令，`/kill` `/ban` `/op` `/deop` `/stop` `/whitelist` `/save-all` `/reload` `/kick` 等管理员级命令一律拦下。
+- **面板 HTTP 校验**：`/shiori-mc/api` 只接受回环来源 + 回环 Host +（有 Origin 时）同源；POST 额外要求自定义头 `x-shiori-mc: 1`。
+- **连接白名单**：默认只连本机/局域网，要在 config 里开 `allowRemote`（工具参数无效）。
 
-| 插件 | 为什么 |
-| --- | --- |
-| `dsh-cortex-memory` | `mc_digest` 生成的 `candidates.json` 就是 `cortex_write`（`scope="minecraft"`）的入参；写完用 `mc_anchor` 按 id 校验，不靠行号。 |
-| `dsh-shiori-bridge` | 盖到一半下线，换一个会话接手时先 `mc_events` 看流水、`mc_digest` 挑要记的，进度接得上。 |
-| `dsh-powang` | 「offline 登录会顶号」「mineflayer 得在子进程里跑」这类坑，正好一条经验卡存一次，下次少踩。 |
+## 记忆怎么流
 
-## 需要额外装的软件
-
-需要一台 **Minecraft Java 版服务器**（不用装游戏客户端，机器人自己就是客户端）：
-
-- Vanilla 官方服务端：<https://www.minecraft.net/download/server>（下载 `server.jar`，`java -jar server.jar nogui` 启动）
-- 或 Paper（性能更好）：<https://papermc.io/downloads>
-
-启动前把 `server.properties` 里的 `online-mode` 改成 `false`，否则离线登录连不进去。
-插件自己不需要额外的二进制、不要密钥；依赖的 `mineflayer`、`prismarine-*` 会随 npm 一起装。
-
-## 安装
-
-### 一键包（Windows）
-
-1. 解压本压缩包到任意目录；
-2. 双击 `install.cmd`；
-3. 想先看它要做什么，就在 PowerShell 里跑 `.\install.ps1 -DryRun`（不会改任何东西）。
-
-脚本会自动找 `dsh` 命令、校验 SHA256、备份 profile 的 `package.json`，再装进 `desktop` profile。装完**重启 DSH**。
-
-### npm
-
-```powershell
-dsh plugin --profile desktop add dsh-shiori-mc@0.1.0
+```
+世界事件 ──► game-memory/events/YYYY-MM-DD.jsonl   （原样留下，不进 cortex）
+                │
+                ▼  mc_digest（按规则挑：第一次 / 里程碑 / 死亡 / 用户说的话）
+          digests/YYYY-MM-DD.md  +  candidates.json
+                │
+                ▼  我写三句感触
+          cortex_write(scope="minecraft", attachments=[events/...#L12])
+                │
+                ▼  mc_digest { mark: true }
+          harvested.json（防重复）
 ```
 
-## 卸载
+**不进 cortex**：方块流水账、坐标轨迹、聊天原文。
+**必须我写**：感触。规则生成的感触是假的。
 
-```powershell
-dsh plugin --profile desktop remove dsh-shiori-mc
-```
+## 落盘
 
-卸载会关掉机器人的子进程；`game-memory/` 是数据目录，不会被删，想清就手动删。
+| 东西 | 位置 |
+|---|---|
+| 游戏记忆库 | `%USERPROFILE%\.dsh\shiori-mc\game-memory\`（可用 config `memoryDir` 改） |
+| 日志 | `%USERPROFILE%\.dsh\shiori-mc\shiori-mc.log` |
 
-## 许可
+## 限制（诚实版）
 
-MIT © 2026 Lh1314-China。问题请走 [Issues](https://github.com/Lh1314-China/dsh-shiori-mc/issues)。
+- **只支持 Java 版离线服务器**（`online-mode=false`）。网易中国版是基岩版，协议不对，一律不支持。
+- **画面有，但不是实时 3D 截图**：`mc_snapshot` 给的是按方块上色的俯视图（纯 JS 画，不用浏览器），
+  `mc_view` 给的是一个只绑本机的第一视角网页；两者都不是游戏原画质录屏。
+- **没有战斗 AI**：只在 `peaceful` 世界里能安稳跑；easy/normal 会被僵尸、苦力怕打死（实测杀了 3 次）。
+- **默认只连本机/局域网**：`localhost / 127.0.0.1 / ::1 / 10.* / 192.168.* / 172.16-31.* / *.local / *.lan` 放行；
+  域名会先 `dns.lookup`，解析到公网就拒；其余要在插件 config 里打开 `allowRemote`（**工具参数无效**，模型改不了）。
+- **寻路默认不挖路**：`canDig` 默认关，`mc_walk {allowDig:true}` 才开（挖穿建筑不可逆）；
+  `mc_mine` 自己走位时临时开、走完恢复。
+- 机器人**不在 DSH 进程里**，在子进程（`lib/body.mjs`）：宿主进程里 `require('mineflayer')` 拿到的是空壳。
+- 能连的版本取决于 `mineflayer`；实测基准钉在 **1.21.1**。
+- 只给原语，不给宏：没有「一键做出铁镐」，计划是模型的事。

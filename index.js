@@ -1,5 +1,5 @@
 /**
- * dsh-shiori-mc · 汐儿进服
+ * dsh-shiori-mc · 助手进服
  *
  * 一个插件干两件事：
  *   1. 玩 —— mineflayer 原语工具（进服 / 看 / 走 / 挖 / 说 / 下线）
@@ -60,7 +60,7 @@ export function apply(ctx, config = {}) {
     try {
       return { summary: await fn(args ?? {}) }
     } catch (e) {
-      // 只记 message 的话，出事后只能靠猜（查空壳那五轮就是这么过来的）
+      // 评审的提醒：只记 message 的话，出事后只能靠猜（查空壳那五轮就是这么过来的）
       log(`工具出错：${e?.message ?? e}\n${String(e?.stack ?? '').slice(0, 800)}`)
       return { summary: `失败：${e?.message ?? e}` }
     }
@@ -70,7 +70,7 @@ export function apply(ctx, config = {}) {
   register({
     name: 'mc_join',
     description: [
-      '让机器人进一个 Minecraft Java 服务器（mineflayer，offline 登录）。',
+      '让助手进一个 Minecraft Java 服务器（mineflayer，offline 登录）。',
       '本机自建服默认 127.0.0.1:25565；进服后先 mc_state 看位置，再决定走/挖。',
       '进服会写一条 join 事件进游戏记忆库。',
     ].join(' '),
@@ -96,7 +96,7 @@ export function apply(ctx, config = {}) {
   register({
     name: 'mc_state',
     description: [
-      '看机器人现在的状态：位置、血量、饱食、背包，以及「自上次之后发生了什么」（聊天/死亡/第一次）。',
+      '看助手现在的状态：位置、血量、饱食、背包，以及「自上次之后发生了什么」（聊天/死亡/第一次）。',
       '每次动手前后都该看它一眼：模型只在工具调用时醒着，世界不会等你。',
     ].join(' '),
     parameters: { type: 'object', additionalProperties: false, properties: {} },
@@ -193,12 +193,15 @@ export function apply(ctx, config = {}) {
   // ── 7. 说话 ────────────────────────────────────────────────
   register({
     name: 'mc_say',
-    description: '在游戏里说一句话（会出现在服务器聊天框）。短一点，像人说话。',
+    description: '在游戏里说一句话（会出现在服务器聊天框）。短一点，像人说话。以 / 开头会被服务器当成命令——默认拒绝；真要执行命令，显式传 allowCommand:true。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['text'],
-      properties: { text: { type: 'string', description: '要说的话，≤250 字' } },
+      properties: {
+        text: { type: 'string', description: '要说的话，≤250 字' },
+        allowCommand: { type: 'boolean', description: '允许 text 以 / 开头执行服务器命令（默认 false）' },
+      },
     },
     output: OUT,
     execute: safe(async (args) => body.say(args)),
@@ -258,7 +261,7 @@ export function apply(ctx, config = {}) {
     },
     output: OUT,
     execute: safe(async (args) => {
-      // 评审指出的第 2 条：mark 以前会把「没写过的」也一起标掉 → 静默丢记忆。
+      // 评审审出来的第 2 条：mark 以前会把「没写过的」也一起标掉 → 静默丢记忆。
       // 现在只认显式 id，没给就拒绝。
       if (args?.mark) {
         const ids = Array.isArray(args?.ids) ? args.ids.filter((x) => typeof x === 'string' && x) : []
@@ -322,7 +325,7 @@ export function apply(ctx, config = {}) {
   register({
     name: 'mc_snapshot',
     description: [
-      '拍一张俯视现场图（PNG，纯 JS 渲染，不需要浏览器）：以机器人为中心，按方块类型上色、高处更亮，中心红点是它。',
+      '拍一张俯视现场图（PNG，纯 JS 渲染，不需要浏览器）：以助手为中心，按方块类型上色、高处更亮，中心红点是她。',
       '存进游戏记忆库的 shots/，可直接当 cortex 记忆的附件——这是「现场指针」从行号升级成真图的那一步。',
     ].join(' '),
     parameters: {
@@ -340,7 +343,7 @@ export function apply(ctx, config = {}) {
   register({
     name: 'mc_view',
     description: [
-      '开一个网页看机器人的第一视角（prismarine-viewer，本地端口，只有本机能开）。',
+      '开一个网页看助手的第一视角（prismarine-viewer，本地端口，只有本机能开）。',
       '返回地址后用浏览器打开即可；传 stop:true 关掉。她走到哪、看向哪，网页里会实时变。',
     ].join(' '),
     parameters: {
@@ -619,9 +622,9 @@ export function apply(ctx, config = {}) {
         maxBlocks: { type: 'number', description: '这一批最多建多少块，默认 400' },
         fromIndex: { type: 'number', description: '从第几块开始（续建用，取上一次返回的 nextIndex）' },
         autoUpgrade: { type: 'boolean', description: '手放遇到悬空块时，有 op 就自动改用 /setblock（默认 true）' },
-        dx: { type: 'number', description: '相对机器人的 x 偏移' },
-        dy: { type: 'number', description: '相对机器人的 y 偏移' },
-        dz: { type: 'number', description: '相对机器人的 z 偏移' },
+        dx: { type: 'number', description: '相对助手的 x 偏移' },
+        dy: { type: 'number', description: '相对助手的 y 偏移' },
+        dz: { type: 'number', description: '相对助手的 z 偏移' },
         note: { type: 'string', description: '一句话说明建的是什么，会记成 build 事件' },
       },
     },
@@ -646,6 +649,125 @@ export function apply(ctx, config = {}) {
     output: OUT,
     execute: safe(async (args) => body.room(args)),
   })
+
+  // ── 28. 左侧栏面板的本地 HTTP API ──────────────────────────
+  // 面板负责「看」和「一键」；动作仍走同一套 body —— UI 和工具是一条路，不各写一份。
+  const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : undefined
+  if (webServer && typeof webServer.register === 'function') {
+    // resource 路由只收 GET/HEAD，所以这里用 handler 自己管 Node 的 req/res。
+    const json = (res, data, status = 200) => {
+      if (res.headersSent) return
+      res.writeHead(status, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+      })
+      res.end(JSON.stringify(data))
+    }
+    const readJson = (req) =>
+      new Promise((resolve) => {
+        let buf = ''
+        req.setEncoding('utf8')
+        req.on('data', (chunk) => {
+          buf += chunk
+          if (buf.length > 1_000_000) req.destroy()
+        })
+        req.on('end', () => {
+          try {
+            resolve(buf ? JSON.parse(buf) : {})
+          } catch {
+            resolve({})
+          }
+        })
+        req.on('error', () => resolve({}))
+      })
+    ctx.effect(
+      () =>
+        webServer.register({
+          kind: 'prefix',
+          path: '/shiori-mc/api',
+          handler: async (req, res) => {
+            const pathname = new URL(req.url, 'http://localhost').pathname
+            // 2026-12-04 修：原来只判 remoteAddress。DNS rebinding 时浏览器从本机发请求，
+            // remoteAddress 就是回环，但 Host/Origin 是攻击者的域。补 Host + Origin + 自定义头。
+            const peer = String(req.socket?.remoteAddress || '')
+            const loopback = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1'
+            if (!loopback && config.allowRemoteApi !== true) {
+              log(`web api 拒绝非本机调用：${peer || '?'}`)
+              return json(res, { ok: false, error: '面板只接受本机调用（config.allowRemoteApi 可放开）' }, 403)
+            }
+            const isLoopbackHost = (() => {
+              const raw = String(req.headers?.host || '').trim().toLowerCase()
+              if (!raw) return false
+              const m = raw.match(/^\[([^\]]+)\](?::\d+)?$/)
+              const bare = m ? m[1] : raw.replace(/:\d+$/, '')
+              return bare === 'localhost' || bare === 'localhost.' || bare === '::1' || bare === '0:0:0:0:0:0:0:1' || bare.startsWith('127.')
+            })()
+            if (!isLoopbackHost) {
+              log(`web api 拒绝非回环 Host：${req.headers?.host || '?'}`)
+              return json(res, { ok: false, error: '面板只接受回环 Host' }, 403)
+            }
+            const site = req.headers?.['sec-fetch-site']
+            if (site !== undefined && site !== 'same-origin') {
+              return json(res, { ok: false, error: '跨站请求被拒' }, 403)
+            }
+            const origin = req.headers?.origin
+            if (origin) {
+              let ok = false
+              try {
+                const u = new URL(origin)
+                ok = (u.protocol === 'http:' || u.protocol === 'https:') &&
+                  u.host.toLowerCase() === String(req.headers.host || '').toLowerCase()
+              } catch { ok = false }
+              if (!ok) return json(res, { ok: false, error: 'Origin 不同源' }, 403)
+            }
+            if (req.method === 'POST' && String(req.headers['x-shiori-mc'] || '') !== '1') {
+              return json(res, { ok: false, error: '缺少 x-shiori-mc 头' }, 403)
+            }
+            try {
+              if (pathname === '/shiori-mc/api/status') {
+                const st = body.state
+                const out = { connected: !!st?.connected, at: new Date().toISOString() }
+                if (out.connected) {
+                  try {
+                    out.observe = await body.observe({ peek: true })
+                  } catch (e) {
+                    out.observe = `状态读取失败：${e?.message ?? e}`
+                  }
+                }
+                return json(res, out)
+              }
+              if (pathname === '/shiori-mc/api/join' && req.method === 'POST') {
+                const b = await readJson(req)
+                const r = await body.join({
+                  host: String(b.host || '127.0.0.1'),
+                  port: Number(b.port) || 25565,
+                  username: b.username ? String(b.username) : undefined,
+                  version: b.version ? String(b.version) : undefined,
+                })
+                return json(res, { ok: true, ...r })
+              }
+              if (pathname === '/shiori-mc/api/leave' && req.method === 'POST') {
+                await body.leave()
+                return json(res, { ok: true })
+              }
+              if (pathname === '/shiori-mc/api/say' && req.method === 'POST') {
+                const b = await readJson(req)
+                const text = String(b.text || '').slice(0, 250)
+                if (!text) return json(res, { ok: false, error: '空话不说' }, 400)
+                await body.say({ text })
+                return json(res, { ok: true })
+              }
+              return json(res, { ok: false, error: '没有这个接口' }, 404)
+            } catch (e) {
+              log(`web api 出错：${e?.message ?? e}`)
+              return json(res, { ok: false, error: e?.message ?? String(e) }, 500)
+            }
+          },
+        }),
+      'shiori-mc: web api',
+    )
+    log('web api 已注册：/shiori-mc/api')
+  }
 
   ctx.effect(() => () => {
     try {
